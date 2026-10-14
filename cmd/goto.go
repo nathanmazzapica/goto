@@ -3,7 +3,6 @@ package main
 import (
 	"flag"
 	"fmt"
-	"log"
 	"os"
 	"path/filepath"
 	"sort"
@@ -12,6 +11,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/nathanmazzapica/goto/internal/marker"
+	"github.com/nathanmazzapica/goto/internal/shell"
 	"github.com/nathanmazzapica/goto/internal/ui"
 )
 
@@ -30,7 +30,10 @@ var listWidth int
 const recallMarkerName = "previous"
 
 func setRecall(markers marker.MarkerMap) error {
-	curDir, _ := os.Getwd()
+	curDir, err := os.Getwd()
+	if err != nil {
+		return fmt.Errorf("get current directory: %w", err)
+	}
 
 	existingUsage := 0
 	if recallMarker, ok := markers[recallMarkerName]; ok {
@@ -151,14 +154,24 @@ func sortKeysUsage(m marker.MarkerMap) []string {
 }
 
 func main() {
+	// Shell startup must work without creating, migrating, or loading markers.
+	if len(os.Args) > 1 && (os.Args[1] == "init" || os.Args[1] == "install") {
+		if err := runShellCommand(os.Args[1:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 
 	err := ensureDotFiles()
 	if err != nil {
-		log.Fatalf("error ensuring dotfiles: %s", err.Error())
+		fmt.Fprintf(os.Stderr, "error ensuring dotfiles: %v\n", err)
+		os.Exit(1)
 	}
 
 	if len(os.Args) < 2 {
-		log.Fatalf("must pass atleast one argument")
+		fmt.Fprintln(os.Stderr, "must pass at least one argument")
+		os.Exit(1)
 	}
 
 	flag.BoolVar(&adding, "add", false, "Adds a new marker with the provided name at the current working directory")
@@ -183,6 +196,12 @@ func main() {
 	flag.StringVar(&sortOption, "sort", "alpha", "Sort order for --list: alpha or usage")
 	flag.StringVar(&listFormat, "list-format", "auto", "Format for --list: auto, box, or plain")
 	flag.IntVar(&listWidth, "width", 0, "Override terminal width for --list (columns)")
+	flag.Usage = func() {
+		fmt.Fprintln(flag.CommandLine.Output(), "Usage: goto [flags] <marker>")
+		fmt.Fprintln(flag.CommandLine.Output(), "       goto init [zsh|bash]     Print shell integration for eval")
+		fmt.Fprintln(flag.CommandLine.Output(), "       goto install [zsh|bash]  Print shell setup instructions")
+		flag.PrintDefaults()
+	}
 	flag.Parse()
 
 	markers, err := marker.LoadMarkers()
@@ -193,15 +212,11 @@ func main() {
 	if err != nil {
 		if os.IsNotExist(err) {
 			if !names && !adding && !checking {
-				fmt.Println("No markers exist! Add one with the -a flag!")
+				fmt.Fprintln(os.Stderr, "No markers exist! Add one with the -a flag!")
 				os.Exit(1)
 			}
 		} else {
-			if checking {
-				fmt.Fprintf(os.Stderr, "Error loading markers: %v\n", err)
-			} else {
-				fmt.Printf("Error loading markers: %v\n", err)
-			}
+			fmt.Fprintf(os.Stderr, "Error loading markers: %v\n", err)
 			os.Exit(1)
 		}
 	}
@@ -247,12 +262,12 @@ func main() {
 
 	if listing {
 		if sortOption != "alpha" && sortOption != "usage" {
-			fmt.Printf("invalid sort option: %s\n", sortOption)
+			fmt.Fprintf(os.Stderr, "invalid sort option: %s\n", sortOption)
 			os.Exit(1)
 		}
 
 		if listFormat != "auto" && listFormat != "box" && listFormat != "plain" {
-			fmt.Printf("invalid list format: %s\n", listFormat)
+			fmt.Fprintf(os.Stderr, "invalid list format: %s\n", listFormat)
 			os.Exit(1)
 		}
 
@@ -298,7 +313,7 @@ func main() {
 	if deleting {
 		err := marker.Delete(target, markers)
 		if err != nil {
-			fmt.Println("Error deleting marker:", err)
+			fmt.Fprintln(os.Stderr, "Error deleting marker:", err)
 			os.Exit(1)
 		}
 		fmt.Printf("Successfully deleted marker <%s>!\n", target)
@@ -306,23 +321,31 @@ func main() {
 	}
 
 	if adding {
+		if target == "init" {
+			fmt.Fprintln(os.Stderr, "init is reserved for shell initialization")
+			os.Exit(1)
+		}
 		if target == recallMarkerName {
-			fmt.Printf("%s is reserved for tp --recall\n", recallMarkerName)
+			fmt.Fprintf(os.Stderr, "%s is reserved for tp --recall\n", recallMarkerName)
 			os.Exit(1)
 		}
 
-		dir, _ := os.Getwd()
+		dir, err := os.Getwd()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Error getting current directory: %v\n", err)
+			os.Exit(1)
+		}
 		markers, err := marker.Add(target, dir, markers)
 
 		if err != nil {
-			fmt.Println(err)
+			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
 
 		err = marker.SaveMarkers(markers)
 
 		if err != nil {
-			fmt.Println("Error writing markers to file:", err)
+			fmt.Fprintln(os.Stderr, "Error writing markers to file:", err)
 			// TODO: Gracefully handle by restoring from a backup
 			os.Exit(1)
 		}
@@ -336,14 +359,14 @@ func main() {
 			destDir := t.Path
 			err := setRecall(markers)
 			if err != nil {
-				fmt.Println("error updating recall dest:", err)
+				fmt.Fprintln(os.Stderr, "error updating recall dest:", err)
 				os.Exit(1)
 			}
 			fmt.Println(destDir)
 			os.Exit(0)
 		}
 
-		fmt.Println("No recall position")
+		fmt.Fprintln(os.Stderr, "No recall position")
 		os.Exit(1)
 	}
 
@@ -352,15 +375,43 @@ func main() {
 		incrementUsage(target, markers)
 		err := setRecall(markers)
 		if err != nil {
-			fmt.Println("error updating recall dest:", err)
+			fmt.Fprintln(os.Stderr, "error updating recall dest:", err)
 			os.Exit(1)
 		}
 		fmt.Println(destDir)
 		os.Exit(0)
 	}
 
-	fmt.Printf("Marker <%s> does not exist!\nUse tp -l to list available markers\n", target)
+	fmt.Fprintf(os.Stderr, "Marker <%s> does not exist!\nUse tp -l to list available markers\n", target)
 	os.Exit(1)
+}
+
+func runShellCommand(args []string) error {
+	if len(args) == 2 && (args[1] == "--help" || args[1] == "-h") {
+		fmt.Printf("Usage: goto %s [zsh|bash]\nOmit the shell to detect it from $SHELL.\n", args[0])
+		return nil
+	}
+	if len(args) > 2 {
+		return fmt.Errorf("usage: goto %s [zsh|bash]", args[0])
+	}
+	name := filepath.Base(os.Getenv("SHELL"))
+	if len(args) == 2 {
+		name = args[1]
+	} else if name == "." {
+		return fmt.Errorf("cannot detect shell; run goto %s zsh or goto %s bash", args[0], args[0])
+	}
+	var output string
+	var err error
+	if args[0] == "init" {
+		output, err = shell.Init(name)
+	} else {
+		output, err = shell.Install(name)
+	}
+	if err != nil {
+		return err
+	}
+	fmt.Print(output)
+	return nil
 }
 
 func fallbackWidth() int {

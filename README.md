@@ -35,55 +35,46 @@ chmod +x /usr/local/bin/goto
 ```
 
 
-### Adding the Shell Function
+### Shell setup
 
-**Why is this required?**
+Run `goto install` to print setup instructions for the shell selected by `$SHELL`,
+or choose explicitly with `goto install zsh` or `goto install bash`.
+This command prints instructions; it does not edit your configuration.
 
-Shells do not allow external programs to change the working directory of your terminal.
+For **Zsh**, replace your old `tp` function in `~/.zshrc` with:
 
-So while `goto` can retrieve the directory you want, it cannot run `cd` in your shell.
-
-To solve this a small shell function is required that:
-
-- Calls `goto`
-- Captures the output
-- and then performs `cd` in your running shell
-
-```bash
-function tp() {
-    local dir
-    case $1 in 
-        -d|--delete|-a|--add|-l|--list)
-            goto $@
-            ;;
-        -p|--print)
-            # the -p flag prints the destination for the marker specified in $2
-            dir=$(goto $2)
-            echo $dir
-            ;;
-        -n|--names|-c|--check)
-            goto $@
-            ;;
-        -r|--recall|*)
-            dir=$(goto $1)
-            if [ -d $dir ]; then
-                cd $dir
-            else
-                echo $dir
-            fi
-            ;;
-    esac
-}
+```sh
+eval "$(goto init zsh)"
 ```
 
->*You can name the function anything you'd like to customize your experience*
+For **Bash**, add this to `~/.bashrc` instead:
 
-##### 2. Source your rc file
+```sh
+eval "$(goto init bash)"
+```
+
+Keep the binary on your `PATH`, then open a new terminal or reload your config:
+
 ```bash
-source ~/.zsrch
+source ~/.zshrc
 # or
 source ~/.bashrc
 ```
+
+The binary now supplies the `tp` function, so future updates only require replacing
+the binary and opening a new terminal or reloading your config. Remove any old
+`tp` definition so it cannot override the generated function. To remove the
+integration, delete the eval line and open a new terminal.
+
+Shell integration is needed because an external program cannot change its parent
+shell's directory. `goto init` prints only shell code and does not read or write
+markers. Errors go to stderr; if navigation fails or returns an empty or invalid
+destination, `tp` leaves your directory unchanged and returns a failure status.
+
+`init` is reserved for shell initialization and cannot be used for new markers.
+Existing markers named `init` remain accessible with `tp -- init`.
+`install` is also a setup command; use `tp -- install` to navigate to a marker
+with that name.
 
 ## Usage
 
@@ -105,7 +96,7 @@ marker, usage, and destination rows when piped. Put `--list` first when using
 these options through `tp`. Boxed output fits the terminal width by hiding the
 usage column and shortening long names or paths as needed.
 
-Use `goto --check` (or `tp --check` with the updated shell function above) to
+Use `goto --check` (or `tp --check` after shell setup) to
 look up the current directory. It prints matching marker names in alphabetical
 order, one per line, and exits with status 0. If none match, it prints nothing
 and exits with status 1. The reserved `previous` marker is excluded. Symlink
