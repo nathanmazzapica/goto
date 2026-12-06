@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nathanmazzapica/goto/internal/suggestion"
 	"golang.org/x/term"
 
 	"github.com/nathanmazzapica/goto/internal/marker"
@@ -43,7 +44,7 @@ func setRecall(markers marker.MarkerMap) error {
 		existingUsage = recallMarker.Usage
 	}
 
-	markers[recallMarkerName] = marker.Marker{Path: curDir, Usage: existingUsage}
+	markers[recallMarkerName] = marker.Marker{Name: recallMarkerName, Path: curDir, Usage: existingUsage}
 
 	return marker.SaveMarkers(markers)
 }
@@ -404,6 +405,10 @@ func main() {
 	}
 
 	fmt.Fprintf(os.Stderr, "Marker <%s> does not exist!\nUse tp -l to list available markers\n", target)
+	suggestions := suggestion.Suggest(target, markers)
+	for _, suggestion := range suggestions {
+		fmt.Fprintf(os.Stderr, "Did you mean %s -> (%s)?\n", suggestion.Name, suggestion.Path)
+	}
 	os.Exit(1)
 }
 

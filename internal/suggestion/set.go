@@ -29,7 +29,7 @@ func setCardinality(s runeSet) int {
 }
 
 func runeSetFromString(s string) runeSet {
-	var set map[rune]struct{}
+	set := make(runeSet)
 	for _, c := range s {
 		set[c] = struct{}{}
 	}
