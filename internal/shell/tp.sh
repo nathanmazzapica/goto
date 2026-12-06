@@ -1,7 +1,7 @@
 function tp() {
     local dir
     case "${1-}" in
-        init|install|-d|--delete|-a|--add|-l|--list|-p|--print|-n|--names|-c|--check|-h|--help)
+        init|install|-d|--delete|-dC|--dC|-a|--add|-l|--list|-p|--print|-n|--names|-c|--check|-h|--help)
             goto "$@"
             ;;
         *)

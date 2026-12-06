@@ -1,12 +1,14 @@
 package main
 
 import (
+	"bufio"
 	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
+	"strings"
 
 	"golang.org/x/term"
 
@@ -17,6 +19,7 @@ import (
 
 var adding bool
 var deleting bool
+var deleteConfirmed bool
 var listing bool
 var recall bool
 
@@ -179,6 +182,7 @@ func main() {
 
 	flag.BoolVar(&deleting, "delete", false, "Deletes the specified marker.")
 	flag.BoolVar(&deleting, "d", false, "Deletes the specified marker")
+	flag.BoolVar(&deleteConfirmed, "dC", false, "Deletes the specified marker without confirmation")
 
 	flag.BoolVar(&listing, "list", false, "Lists the available markers")
 	flag.BoolVar(&listing, "l", false, "Lists the available markers")
@@ -310,7 +314,24 @@ func main() {
 		os.Exit(0)
 	}
 
-	if deleting {
+	if deleting || deleteConfirmed {
+		if destination, ok := markers[target]; ok && !deleteConfirmed {
+			fmt.Fprintf(os.Stderr, "Are you sure you want to delete %s -> %s [y/N] ", target, destination.Path)
+			scanner := bufio.NewScanner(os.Stdin)
+			confirmed := false
+			if scanner.Scan() {
+				answer := strings.TrimSpace(scanner.Text())
+				confirmed = strings.EqualFold(answer, "y") || strings.EqualFold(answer, "yes")
+			}
+			if err := scanner.Err(); err != nil {
+				fmt.Fprintln(os.Stderr, "Error reading confirmation:", err)
+				os.Exit(1)
+			}
+			if !confirmed {
+				fmt.Fprintln(os.Stderr, "Deletion cancelled.")
+				return
+			}
+		}
 		err := marker.Delete(target, markers)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "Error deleting marker:", err)

@@ -47,6 +47,11 @@ For **Zsh**, replace your old `tp` function in `~/.zshrc` with:
 eval "$(goto init zsh)"
 ```
 
+This also enables Tab completion for `tp`. Put the eval line after your shell
+framework (such as Oh My Zsh) or any existing `compinit` setup. If completion
+has not been initialized, goto initializes it once, ignoring insecure completion
+directories. No separate completion file installation is needed.
+
 For **Bash**, add this to `~/.bashrc` instead:
 
 ```sh
@@ -85,11 +90,16 @@ with that name.
 | `tp --list` or `-l`           | Lists all saved markers             |
 | `tp --list --list-format box` | Sets list output to `auto`, `box`, or `plain` |
 | `tp --list --width 80`        | Overrides terminal width for boxed list output |
-| `tp --delete <name>` or `-d`  | Deletes the saved marker            |
+| `tp --delete <name>` or `-d`  | Deletes the saved marker after confirmation |
+| `tp -dC <name>`              | Deletes the saved marker without confirmation |
 | `tp --recall` or `-r`         | Returns to the previous directory            |
 | `tp --print <name>` or `-p`          | Outputs the directory pointed to by <name>|
 | `tp --names` or `-n`          | Outputs saved marker names (one per line) |
 | `tp --check` or `-c`          | Prints marker names for the current directory |
+
+Deletion prompts `Are you sure you want to delete {marker} -> {dir} [y/N]`.
+Enter `y` or `yes` (case-insensitive) to confirm; any other answer or no input
+cancels deletion. Use `-dC` to bypass the prompt.
 
 List output defaults to `auto`: a boxed table in a terminal, or tab-separated
 marker, usage, and destination rows when piped. Put `--list` first when using
@@ -105,16 +115,14 @@ usage counts or the recall position.
 
 ### Zsh completion
 
-Add completion for the `tp` function using the bundled file:
+Zsh completion is included in `eval "$(goto init zsh)"` and updates with the binary.
+It calls `goto --names` when you press Tab to suggest matching markers in usage
+order for `tp <marker>`, `tp -p <marker>`, or `tp -d <marker>`.
 
-```bash
-mkdir -p ~/.zfunc
-cp completions/_tp ~/.zfunc/
-fpath=(~/.zfunc $fpath)
-autoload -Uz compinit && compinit
-```
-
-`_tp` calls `goto --names` to suggest your saved markers when completing `tp <marker>`, `tp -p <marker>`, or `tp -d <marker>`.
+If you previously copied `_tp` to `~/.zfunc`, you can remove that old copy.
+Keep any `fpath` or `compinit` configuration used by other completions.
+The generated setup reuses an initialized completion system and only registers
+completion in interactive Zsh sessions. Bash setup still provides navigation only.
 
 ## Examples
 

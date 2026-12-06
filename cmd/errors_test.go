@@ -103,6 +103,7 @@ exit "$tp_status"
 				{name: "recall with spaces", args: []string{"--recall"}, markerPath: "recall", navigate: true},
 				{name: "print with spaces", args: []string{"--print", "destination name"}, markerPath: "valid", stdout: "destination"},
 				{name: "names are not destinations", args: []string{"--names"}, markerPath: "valid", stdout: "destination name\n"},
+				{name: "delete bypass is not navigation", args: []string{"-dC", "destination name"}, markerPath: "valid", stdout: "Successfully deleted marker <destination name>!\n"},
 				{name: "check is not navigation", args: []string{"--check"}, markerPath: "current", stdout: "destination name\n"},
 			}
 			for _, tt := range tests {
