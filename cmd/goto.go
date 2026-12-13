@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nathanmazzapica/goto/internal/similarity"
 	"github.com/nathanmazzapica/goto/internal/suggestion"
 	"golang.org/x/term"
 
@@ -405,7 +406,8 @@ func main() {
 	}
 
 	fmt.Fprintf(os.Stderr, "Marker <%s> does not exist!\nUse tp -l to list available markers\n", target)
-	suggestions := suggestion.Suggest(target, markers)
+	suggestions := suggestion.SuggestParallel(target, markers, similarity.ThreadSafeJaccardBS)
+	// suggestions := suggestion.Suggest(target, markers, similarity.DamerauLevenshtein)
 	for _, suggestion := range suggestions {
 		fmt.Fprintf(os.Stderr, "Did you mean %s -> (%s)?\n", suggestion.Name, suggestion.Path)
 	}
