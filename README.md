@@ -146,6 +146,19 @@ mv file_name $(tp -p proj)
 ```
 
 
+### Finding the closest word in a file
+
+Run `go run ./cmd/similarity <word> <filename>` from the repository root.
+Jaccard and Damerau-Levenshtein each select their closest match from the
+whitespace-separated words in the file. Each algorithm keeps its first match on ties.
+
+```console
+$ printf 'dcba abce\n' > words.txt
+$ go run ./cmd/similarity abcd words.txt
+Jaccard: dcba
+Damerau-Levenshtein: abce
+```
+
 ## Future Plans
 As of right now this tool does everything I need it to do, but as I run in to more problems I think fit in this problem domain, I'll continue to update it.
 

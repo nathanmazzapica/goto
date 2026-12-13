@@ -7,4 +7,7 @@ require (
 	golang.org/x/term v0.19.0
 )
 
-require golang.org/x/sys v0.19.0 // indirect
+require (
+	github.com/lmas/Damerau-Levenshtein v1.0.0 // indirect
+	golang.org/x/sys v0.19.0 // indirect
+)
