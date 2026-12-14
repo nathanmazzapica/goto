@@ -57,14 +57,14 @@ This file guides agentic coding assistants working in this repository.
 - Return errors up the call chain; avoid panics.
 - Wrap with context using `fmt.Errorf("context: %w", err)` where helpful.
 - Use `os.IsNotExist` checks for filesystem conditions.
-- CLI commands should print human-readable errors and `os.Exit(1)`.
+- CLI commands should print human-readable errors to stderr and return an exit code from `run`. Only `main` calls `os.Exit` in production.
 - Non-fatal conditions in CLI can print warnings and continue.
 
 ### File operations
 - Marker file lives at `~/.config/goto/.markers`.
 - Directory creation uses `os.MkdirAll(path, 0o700)`.
 - Marker file permissions are `0o600` (keep sensitive by default).
-- Use `#nosec G304` when file paths are not user-controlled, as seen in `cmd/goto/main.go`.
+- Use `#nosec G304` when file paths are not user-controlled, as seen in `cmd/goto/run.go`.
 - Avoid changing permissions or paths without updating related tests.
 
 ### CLI behavior
@@ -93,7 +93,7 @@ This file guides agentic coding assistants working in this repository.
 - Avoid noisy debug logging; keep stdout clean for shell usage.
 
 ### CLI argument handling
-- Use `flag` for parsing booleans and call `flag.Parse()` once.
+- Use a fresh `flag.FlagSet` and parse arguments once per call to `run`.
 - The last CLI argument is the marker name target.
 - Exit after handling `--list`, `--add`, `--delete`, or `--recall`.
 - Keep `--print` output clean for shell capture.
