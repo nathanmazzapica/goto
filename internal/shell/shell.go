@@ -4,33 +4,24 @@ package shell
 import (
 	_ "embed"
 	"fmt"
-
-	"github.com/nathanmazzapica/goto/completions"
 )
 
 //go:embed tp.sh
 var script string
 
+//go:embed completion.zsh
+var completion string
+
 // Init returns shell code suitable for eval in a supported shell.
 func Init(name string) (string, error) {
-	if name != "bash" && name != "zsh" {
+	switch name {
+	case "bash":
+		return script, nil
+	case "zsh":
+		return script + "\n" + completion, nil
+	default:
 		return "", fmt.Errorf("unsupported shell %q; choose zsh or bash", name)
 	}
-	if name == "zsh" {
-		return script + `
-if [[ -o interactive ]]; then
-    if (( ! $+functions[compdef] )); then
-        autoload -Uz compinit
-        compinit -i
-    fi
-` + completions.Zsh + `
-    if (( $+functions[compdef] )); then
-        compdef _tp tp
-    fi
-fi
-`, nil
-	}
-	return script, nil
 }
 
 // Install returns setup instructions without changing shell configuration.

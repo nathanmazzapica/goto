@@ -1,3 +1,8 @@
+if [[ -o interactive ]]; then
+    if (( ! $+functions[compdef] )); then
+        autoload -Uz compinit
+        compinit -i
+    fi
 #compdef tp
 
 _tp() {
@@ -27,3 +32,8 @@ _tp() {
 	esac
 }
 
+
+    if (( $+functions[compdef] )); then
+        compdef _tp tp
+    fi
+fi
