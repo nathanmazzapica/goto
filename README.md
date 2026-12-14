@@ -1,42 +1,30 @@
 # goto: A Terminal Teleporter
-A lightweight command-line tool for setting quick navigation markers in your filesystem: rewritten in Go.
 
-Jump instantly between your favorite directories using a simple command:
-
-```bash
-goto <marker_name>
-# or if you're as lazy as me...
-tp <marker_name>
-```
-
-## Features
-- Save and name directory markers
-- Instantly jump to saved locations
-- Jump back to previous directory after a teleport
-- Suggests similar markers when a marker is missing
-- Supports multiple shells
-
-## Demo
-WIP
+Save a directory under a short name, then use `tp` to jump back to it from
+Bash or Zsh. The `goto` binary prints the destination path. The `tp` shell
+function changes your current directory.
 
 ## Installation
 
-### MacOS (Apple Silicon)
+### From source
 
-```bash
-curl -L https://github.com/nathanmazzapica/goto/releases/latest/download/goto-darwin-arm64 \
-  -o /usr/local/bin/goto
-chmod +x /usr/local/bin/goto
+With Go 1.25 or newer, run this from the repository root:
+
+```sh
+go install ./cmd/goto
 ```
 
-### Linux
+Make sure your Go binary directory is on `PATH`. Go uses `GOBIN` if set,
+otherwise the `bin` directory under your first `GOPATH` entry (usually
+`$HOME/go/bin`). Run `command -v goto` to check which binary your shell finds.
 
-```bash
-curl -L https://github.com/nathanmazzapica/goto/releases/latest/download/goto-linux-amd64 \
-  -o /usr/local/bin/goto
-chmod +x /usr/local/bin/goto
-```
+### Prebuilt binaries
 
+Check the [releases](https://github.com/nathanmazzapica/goto/releases)
+for a binary matching your OS and architecture. Save it as `goto` in a
+directory on your `PATH` and make it executable with `chmod +x`. The commands
+below describe the current source tree. Older releases may have different
+shell setup instructions.
 
 ### Shell setup
 
@@ -61,44 +49,40 @@ For **Bash**, add this to `~/.bashrc` instead:
 eval "$(goto init bash)"
 ```
 
-Keep the binary on your `PATH`, then open a new terminal or reload your config:
+Open a new terminal or reload the file you edited with `source ~/.zshrc` or
+`source ~/.bashrc`. Repeat this after updating the binary. Remove any old
+`tp` definition so it cannot override the generated function. To uninstall
+the integration, remove the eval line and open a new terminal.
 
-```bash
-source ~/.zshrc
-# or
-source ~/.bashrc
-```
+`goto init` prints only shell code and skips marker storage. Errors go to
+stderr. If navigation fails or the destination is empty or invalid, `tp`
+leaves your directory unchanged and returns a failure status.
 
-The binary now supplies the `tp` function, so future updates only require replacing
-the binary and opening a new terminal or reloading your config. Remove any old
-`tp` definition so it cannot override the generated function. To remove the
-integration, delete the eval line and open a new terminal.
-
-Shell integration is needed because an external program cannot change its parent
-shell's directory. `goto init` prints only shell code and does not read or write
-markers. Errors go to stderr; if navigation fails or returns an empty or invalid
-destination, `tp` leaves your directory unchanged and returns a failure status.
-
-`init` is reserved for shell initialization and cannot be used for new markers.
+New markers cannot use `init` (shell setup) or `previous` (recall).
 Existing markers named `init` remain accessible with `tp -- init`.
 `install` is also a setup command; use `tp -- install` to navigate to a marker
 with that name.
 
 ## Usage
 
-| Command                        | Description                         |
-|-------------------------------|-------------------------------------|
-| `tp --add <name>` or `-a`     | Adds a marker <name> for the current dir   |
-| `tp <name>`                   | Teleports to the saved directory pointed to by marker <name>    |
-| `tp --list` or `-l`           | Lists all saved markers             |
-| `tp --list --list-format box` | Sets list output to `auto`, `box`, or `plain` |
-| `tp --list --width 80`        | Overrides terminal width for boxed list output |
-| `tp --delete <name>` or `-d`  | Deletes the saved marker after confirmation |
-| `tp -dC <name>`              | Deletes the saved marker without confirmation |
-| `tp --recall` or `-r`         | Returns to the previous directory            |
-| `tp --print <name>` or `-p`          | Outputs the directory pointed to by <name>|
-| `tp --names` or `-n`          | Outputs saved marker names (one per line) |
-| `tp --check` or `-c`          | Prints marker names for the current directory |
+| Command | Action |
+| --- | --- |
+| `tp --add <name>` or `tp -a <name>` | Save the current directory. |
+| `tp <name>` | Jump to the saved directory. |
+| `tp --recall` or `tp -r` | Return to the previous directory. |
+| `tp --print <name>` or `tp -p <name>` | Print the path without changing directories. |
+| `tp --list` or `tp -l` | List markers alphabetically. |
+| `tp --list --sort usage` | Show the most frequently used markers first. |
+| `tp --list --list-format box` | Choose `auto`, `box`, or `plain` output. |
+| `tp --list --width 80` | Set the width of the boxed table. |
+| `tp --names` or `tp -n` | Print one name per line in descending usage order. |
+| `tp --check` or `tp -c` | Find markers for the current directory. |
+| `tp --delete <name>` or `tp -d <name>` | Delete a marker after confirmation. |
+| `tp -dC <name>` | Delete a marker without confirmation. |
+
+Markers are stored locally in `~/.config/goto/.markers`. Looking up a marker
+by name, including with `--print`, updates its usage count and saves the
+current directory for recall. The reserved `previous` marker does not accrue usage.
 
 Deletion prompts `Are you sure you want to delete {marker} -> {dir} [y/N]`.
 Enter `y` or `yes` (case-insensitive) to confirm; any other answer or no input
@@ -116,8 +100,10 @@ and exits with status 1. The reserved `previous` marker is excluded. Symlink
 aliases of the same directory also match. Checking does not navigate or change
 usage counts or the recall position.
 
-When a marker is missing, `goto` ranks suggestions by similarity. Ties favor
-more frequently used markers, then alphabetical order.
+When a marker is missing, `goto` prints up to five suggestions on stderr.
+It compares your input with both the marker name and the last component of
+its path, keeping the higher similarity score. Ties favor more frequently
+used markers, then alphabetical order.
 
 ### Zsh completion
 
@@ -132,25 +118,22 @@ completion in interactive Zsh sessions. Bash setup still provides navigation onl
 
 ## Examples
 
-Below are some example usages:
+### Save a directory and jump back
 
-### Teleporting & Recalling
-```bash
-cd ~/github.com/mysuperlongname/my-project-with-a-long-name
-tp --add proj
+Run this from a project directory. Choose an unused marker name.
 
+```sh
+tp -a proj
 cd ~
-tp proj     # instantly jumps back to ~/github.com/mysuperlongname/my-project-with-a-long-name
-
-tp someOtherMarker
-tp -r       # instantly returns to the previous directory (in this case home)
+tp proj    # Jump to the project directory
+tp -r      # Return home
 ```
 
-### Moving a file
-```bash
-mv file_name $(tp -p proj)
-```
+### Move a file to a saved directory
 
+```sh
+destination=$(tp -p proj) && mv file_name "$destination"
+```
 
 ### Finding the closest word in a file
 
@@ -165,10 +148,18 @@ Jaccard: dcba
 Damerau-Levenshtein: abce
 ```
 
-## Future Plans
-As of right now this tool does everything I need it to do, but as I run in to more problems I think fit in this problem domain, I'll continue to update it.
+## Contributing
 
-## Contributions Welcome
-If you have any suggestions or would like to help a young man build something cool, feel free to open an issue or PR.
+Pull requests to `main` run formatting checks, Staticcheck, and the Go test
+suite. Install Staticcheck with `go install honnef.co/go/tools/cmd/staticcheck@latest`
+if needed, then run these checks from the repository root:
 
-This repository runs a simple `go fmt ./...` and `staticcheck ./...` for every PR as part of a CI workflow. Please run these commands prior to your pull-request to ensure no tests are failed.
+```sh
+go fmt ./...
+staticcheck ./...
+go test ./...
+```
+
+To inspect suggestion quality on the sample queries, run
+`go test ./internal/suggestion -run '^TestSuggestionAccuracy$' -v -count=1`.
+It reports top-1, top-3, top-5, and MRR@5 without enforcing a score threshold.

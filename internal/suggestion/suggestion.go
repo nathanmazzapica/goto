@@ -88,7 +88,7 @@ func topK(k int, ranks []ScoredMarker) ([]marker.Marker, int) {
 	var best []marker.Marker
 	for count = 0; count < k && count < len(ranks); count++ {
 		if ranks[count].Score < 0.45 {
-			continue
+			break
 		}
 		best = append(best, ranks[count].Marker)
 	}
