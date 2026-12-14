@@ -17,6 +17,18 @@ type ScoredMarker struct {
 	Score float64
 }
 
+func sortSuggestions(ranks []ScoredMarker) {
+	sort.Slice(ranks, func(i, j int) bool {
+		if ranks[i].Score != ranks[j].Score {
+			return ranks[i].Score > ranks[j].Score
+		}
+		if ranks[i].Usage != ranks[j].Usage {
+			return ranks[i].Usage > ranks[j].Usage
+		}
+		return ranks[i].Name < ranks[j].Name
+	})
+}
+
 func pathDest(path string) string {
 	d := strings.Split(path, "/")
 	return strings.Split(path, "/")[len(d)-1]
@@ -48,11 +60,8 @@ func parallelSuggestions(target string, others marker.MarkerMap, simEngineFactor
 	}
 	wg.Wait()
 
-	sort.Slice(scoredMarkers, func(i, j int) bool {
-		return scoredMarkers[i].Score > scoredMarkers[j].Score
-	})
+	sortSuggestions(scoredMarkers)
 	return scoredMarkers
-
 }
 
 func weightedSuggestions(target string, others marker.MarkerMap, simEngine similarity.Algo) []ScoredMarker {
@@ -70,10 +79,7 @@ func weightedSuggestions(target string, others marker.MarkerMap, simEngine simil
 		}
 	}
 
-	sort.Slice(comparisons, func(i, j int) bool {
-		return comparisons[i].Score > comparisons[j].Score
-	})
-
+	sortSuggestions(comparisons)
 	return comparisons
 }
 

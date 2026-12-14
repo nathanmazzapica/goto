@@ -113,6 +113,9 @@ and exits with status 1. The reserved `previous` marker is excluded. Symlink
 aliases of the same directory also match. Checking does not navigate or change
 usage counts or the recall position.
 
+When a marker is missing, `goto` ranks suggestions by similarity. Ties favor
+more frequently used markers, then alphabetical order.
+
 ### Zsh completion
 
 Zsh completion is included in `eval "$(goto init zsh)"` and updates with the binary.
