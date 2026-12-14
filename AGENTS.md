@@ -4,16 +4,16 @@ This file guides agentic coding assistants working in this repository.
 
 ## Project summary
 - `goto` is a Go CLI for bookmarking directories and printing destinations.
-- Entry point: `cmd/goto.go`.
+- Entry point: `cmd/goto/main.go`.
 - Marker storage: `internal/marker` reads/writes `~/.config/goto/.markers`.
 - CLI prints paths to stdout so the `tp` shell function can `cd`.
 
 ## Commands
 ### Build
-- `make build` builds `bin/goto` for the host platform.
-- `make build-all` cross-compiles for linux/darwin/windows (amd64/arm64).
-- `make clean` removes `bin/goto`.
-- `go build -o bin/goto ./cmd/goto.go` matches the Makefile target.
+- Run commands from the repository root with Go 1.25 or newer.
+- `go install ./cmd/goto` installs the CLI in the Go binary directory.
+- `go build -o bin/goto ./cmd/goto` builds a local copy.
+- `go run ./cmd/similarity <word> <filename>` runs the standalone comparison tool.
 
 ### Format
 - `go fmt ./...` (required in CI per README).
@@ -24,13 +24,14 @@ This file guides agentic coding assistants working in this repository.
 
 ### Test
 - `go test ./...` runs all tests.
-- `go test ./cmd` runs the CLI tests/benchmarks package only.
+- `go test ./cmd/goto` runs the CLI tests only.
 - Single test (regex):
-  - `go test ./cmd -run ^TestMigrateOldMarkers_OldFileDoesNotExist$`
+  - `go test ./cmd/goto -run '^TestMigrateOldMarkers_OldFileDoesNotExist$'`
 - Single test group:
-  - `go test ./cmd -run ^TestMigrateOldMarkers_`
+  - `go test ./cmd/goto -run '^TestMigrateOldMarkers_'`
 - Benchmarks:
-  - `go test ./cmd -bench BenchmarkSortKeys -run ^$`
+  - `go test ./cmd/goto -bench BenchmarkSortKeys -run '^$'`
+  - `go test ./internal/similarity ./internal/suggestion -bench . -benchmem -run '^$'`
 
 ## Code style
 ### Formatting
@@ -50,35 +51,36 @@ This file guides agentic coding assistants working in this repository.
 
 ### Types and data structures
 - Prefer standard library types and minimal custom types unless necessary.
-- Marker data is `map[string]string` keyed by marker name.
+- Use `marker.MarkerMap` keyed by name. Each `marker.Marker` carries `Name`, `Path`, and `Usage`.
 - Use slices for ordered output and sort with `sort.Strings`.
 
 ### Error handling
 - Return errors up the call chain; avoid panics.
 - Wrap with context using `fmt.Errorf("context: %w", err)` where helpful.
 - Use `os.IsNotExist` checks for filesystem conditions.
-- CLI commands should print human-readable errors and `os.Exit(1)`.
+- CLI commands should print human-readable errors to stderr and return an exit code from `run`. Only `main` calls `os.Exit` in production.
 - Non-fatal conditions in CLI can print warnings and continue.
 
 ### File operations
 - Marker file lives at `~/.config/goto/.markers`.
 - Directory creation uses `os.MkdirAll(path, 0o700)`.
 - Marker file permissions are `0o600` (keep sensitive by default).
-- Use `#nosec G304` when file paths are not user-controlled, as seen in `cmd/goto.go`.
+- Use `#nosec G304` when file paths are not user-controlled, as seen in `cmd/goto/run.go`.
 - Avoid changing permissions or paths without updating related tests.
 
 ### CLI behavior
 - The CLI prints destination paths to stdout when teleporting.
 - `--print` should only output the path, no extra text.
-- `--list` prints a table with sorted markers and aligned columns.
-- `--recall` uses the `previous` marker and updates it on navigation.
+- `--list` defaults to alphabetical order, with boxed output on a terminal and tab-separated rows when piped.
+- `--recall` uses the reserved `previous` marker. Named lookups, including `--print`, update usage and recall.
+- Missing markers produce suggestions on stderr. Sort by descending similarity, descending usage, then ascending name.
 - `--add` and `--delete` operate on the last CLI arg as the marker name.
 - Errors should be user-facing and short; avoid stack traces.
 
 ### Marker file format
-- Each marker is stored as `name:path` on its own line.
+- Write one `name:path:usage` record per line. Read legacy `name:path` records with zero usage.
 - Marker names are unique map keys; later entries overwrite earlier ones.
-- Keep parsing with `strings.Cut` and validate the `:` separator.
+- Reject colons in names and paths. Usage must be a nonnegative integer.
 - When writing, preserve newline-separated pairs with no trailing newline.
 
 ### Paths and filesystem
@@ -88,12 +90,12 @@ This file guides agentic coding assistants working in this repository.
 - Use `os.IsNotExist` to distinguish missing files.
 
 ### Logging and output
-- Use `fmt.Println`/`fmt.Printf` for user output in CLI flows.
-- Use `log.Fatalf` only for early startup failures.
+- Use the streams passed to `run` for prompts, input, output, and errors.
 - Avoid noisy debug logging; keep stdout clean for shell usage.
 
 ### CLI argument handling
-- Use `flag` for parsing booleans and call `flag.Parse()` once.
+- Handle `init` and `install` before touching marker storage.
+- For marker commands, use a fresh `flag.FlagSet` and parse arguments once per call to `run`.
 - The last CLI argument is the marker name target.
 - Exit after handling `--list`, `--add`, `--delete`, or `--recall`.
 - Keep `--print` output clean for shell capture.
@@ -104,12 +106,10 @@ This file guides agentic coding assistants working in this repository.
 - Treat missing old file as a no-op; use `os.IsNotExist` checks.
 - `setRecall` updates the `previous` marker before navigation.
 
-### Benchmarks
-- Benchmarks live in `cmd/goto_test.go` and use `Benchmark*` naming.
-- Use `go test ./cmd -bench BenchmarkSortKeys -run ^$` to skip tests.
-
 ## Testing guidance
-- Tests for migration logic live in `cmd/goto_test.go`.
+- Call `run` directly with test streams for CLI tests. Shell integration tests reuse the Go test executable.
+- `go test ./internal/suggestion -run '^TestSuggestionAccuracy$' -v -count=1` reports ranking metrics on sample queries.
+- Tests for migration logic live in `cmd/goto/goto_test.go`.
 - New tests should prefer `t.TempDir()` for filesystem isolation.
 - Avoid writing to real user paths in tests.
 - Use table-driven tests for multiple similar cases.
@@ -117,7 +117,7 @@ This file guides agentic coding assistants working in this repository.
 ## Review checklist
 - Run `go fmt ./...` before final output.
 - Run `staticcheck ./...` when possible.
-- Run `go test ./...` or at least `go test ./cmd`.
+- Run `go test ./...` or at least `go test ./cmd/goto`.
 - Keep `--print` output path-only.
 - Preserve marker file permissions and directory mode.
 - Update README when flags or output change.
@@ -133,13 +133,15 @@ This file guides agentic coding assistants working in this repository.
 - Do not log marker paths unless needed for output.
 
 ## Repository structure
-- `cmd/` contains the CLI entry point and CLI tests/benchmarks.
+- `cmd/goto/` contains the CLI entry point and CLI tests/benchmarks.
 - `internal/marker/` contains marker CRUD logic and file I/O.
-- `bin/` is the build output directory (created by Makefile).
+- `cmd/similarity/` compares a query with words in a file.
+- `internal/shell/` embeds `tp.sh` and `completion.zsh`.
+- `internal/similarity/` scores strings and `internal/suggestion/` ranks marker matches.
+- `internal/ui/` formats marker listings.
 
 ## Dependencies
-- Go 1.23 is required (`go.mod`).
-- No external runtime dependencies beyond the standard library.
+- Check `go.mod` for the Go version and dependencies. Shell integration supports Bash and Zsh.
 - Keep new dependencies minimal and justify them if added.
 
 ## Documentation notes

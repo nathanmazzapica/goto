@@ -58,7 +58,7 @@ func LoadMarkers() (MarkerMap, error) {
 			usage = parsed
 		}
 
-		markers[name] = Marker{Path: path, Usage: usage}
+		markers[name] = Marker{Name: name, Path: path, Usage: usage}
 	}
 
 	return markers, nil

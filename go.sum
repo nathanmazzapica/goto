@@ -1,3 +1,5 @@
+github.com/lmas/Damerau-Levenshtein v1.0.0 h1:ccurHlpiYeBsTPx2SQXvNj1cmyFY+3UTK5gog+jlVf4=
+github.com/lmas/Damerau-Levenshtein v1.0.0/go.mod h1:fExYQOrzJxXO3G5EPU5HqVTPU/igmY2vUTbwSWog3Mk=
 github.com/rivo/uniseg v0.4.7 h1:WUdvkW8uEhrYfLC4ZzdpI2ztxP1I582+49Oc5Mq64VQ=
 github.com/rivo/uniseg v0.4.7/go.mod h1:FN3SvrM+Zdj16jyLfmOkMNblXMcoc8DfTHruCPUcx88=
 golang.org/x/sys v0.19.0 h1:q5f1RH2jigJ1MoAWp2KTp3gm5zAGFUTarQZ5U386+4o=
