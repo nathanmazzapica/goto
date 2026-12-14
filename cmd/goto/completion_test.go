@@ -12,22 +12,17 @@ func TestZshCompletionSetup(t *testing.T) {
 	if err != nil {
 		t.Skip("zsh unavailable")
 	}
-	binaryPath, cleanup := buildGotoBinary(t)
-	t.Cleanup(cleanup)
 	for _, mode := range []string{"fresh", "initialized", "noninteractive"} {
 		t.Run(mode, func(t *testing.T) {
 			home := t.TempDir()
-			code, err := runGoto(t, binaryPath, home, "init", "zsh")
-			if err != nil {
-				t.Fatal(err)
-			}
+			t.Setenv("HOME", home)
+			code := runGoto(t, "init", "zsh")
 			initPath := filepath.Join(home, "init.zsh")
 			if err := os.WriteFile(initPath, []byte(code), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			// No copied _tp file is installed in this isolated shell.
-			script := `
-goto() { "$GOTO_TEST_BINARY" "$@"; }
+			script := shellGoto + `
 if [[ $GOTO_TEST_MODE == initialized ]]; then
     autoload -Uz compinit
     compinit -i -D || exit 10
@@ -63,11 +58,10 @@ PREFIX=pro
 				args = append(args, "-i")
 			}
 			cmd := exec.Command(zsh, append(args, "-c", script)...)
-			cmd.Env = setEnv(os.Environ(), "HOME", home)
-			cmd.Env = setEnv(cmd.Env, "ZDOTDIR", home)
-			cmd.Env = setEnv(cmd.Env, "GOTO_TEST_INIT", initPath)
-			cmd.Env = setEnv(cmd.Env, "GOTO_TEST_BINARY", binaryPath)
-			cmd.Env = setEnv(cmd.Env, "GOTO_TEST_MODE", mode)
+			cmd.Env = shellTestEnv(t, home)
+			cmd.Env = append(cmd.Env, "ZDOTDIR="+home)
+			cmd.Env = append(cmd.Env, "GOTO_TEST_INIT="+initPath)
+			cmd.Env = append(cmd.Env, "GOTO_TEST_MODE="+mode)
 			out, err := cmd.CombinedOutput()
 			if err != nil {
 				t.Fatalf("shell setup failed: %v; output: %s", err, out)

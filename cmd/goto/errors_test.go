@@ -20,8 +20,6 @@ func writeRawMarkers(t *testing.T, home, data string) {
 }
 
 func TestCLIErrorOutput(t *testing.T) {
-	binaryPath, cleanup := buildGotoBinary(t)
-	t.Cleanup(cleanup)
 	tests := []struct {
 		name, data, message string
 		args                []string
@@ -44,19 +42,13 @@ func TestCLIErrorOutput(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			home := t.TempDir()
 			writeRawMarkers(t, home, tt.data)
-			cmd := exec.Command(binaryPath, tt.args...)
-			cmd.Env = setEnv(os.Environ(), "HOME", home)
-			var stderr strings.Builder
-			cmd.Stderr = &stderr
-			stdout, err := cmd.Output()
-			if _, ok := err.(*exec.ExitError); !ok {
-				t.Fatalf("expected command failure, got %v", err)
-			}
-			if got := cmd.ProcessState.ExitCode(); got != tt.exitCode {
+			t.Setenv("HOME", home)
+			var stdout, stderr strings.Builder
+			if got := run(tt.args, strings.NewReader(""), &stdout, &stderr); got != tt.exitCode {
 				t.Errorf("exit = %d, want %d", got, tt.exitCode)
 			}
-			if len(stdout) != 0 {
-				t.Errorf("error polluted stdout: %q", stdout)
+			if stdout.Len() != 0 {
+				t.Errorf("error polluted stdout: %q", stdout.String())
 			}
 			if !strings.Contains(stderr.String(), tt.message) {
 				t.Errorf("stderr = %q, want %q", stderr.String(), tt.message)
@@ -67,7 +59,7 @@ func TestCLIErrorOutput(t *testing.T) {
 
 func TestShellFunction(t *testing.T) {
 	// Load the actual generated integration, twice to check repeated initialization.
-	script := `goto() { "$GOTO_TEST_BINARY" "$@"; }
+	script := shellGoto + `
 goto_init=$(goto init "$GOTO_TEST_SHELL") || exit $?
 eval "$goto_init"
 eval "$goto_init"
@@ -76,8 +68,6 @@ tp_status=$?
 printf '%s\n' "$PWD" > "$GOTO_TEST_RESULT"
 exit "$tp_status"
 `
-	binaryPath, cleanup := buildGotoBinary(t)
-	t.Cleanup(cleanup)
 	for _, shell := range []string{"bash", "zsh"} {
 		t.Run(shell, func(t *testing.T) {
 			shellPath, err := exec.LookPath(shell)
@@ -143,10 +133,9 @@ exit "$tp_status"
 					shellArgs = append(shellArgs, "-c", script, "tp-test")
 					cmd := exec.Command(shellPath, append(shellArgs, tt.args...)...)
 					cmd.Dir = work
-					cmd.Env = setEnv(os.Environ(), "HOME", home)
-					cmd.Env = setEnv(cmd.Env, "GOTO_TEST_BINARY", binaryPath)
-					cmd.Env = setEnv(cmd.Env, "GOTO_TEST_SHELL", shell)
-					cmd.Env = setEnv(cmd.Env, "GOTO_TEST_RESULT", resultPath)
+					cmd.Env = shellTestEnv(t, home)
+					cmd.Env = append(cmd.Env, "GOTO_TEST_SHELL="+shell)
+					cmd.Env = append(cmd.Env, "GOTO_TEST_RESULT="+resultPath)
 					var stderr strings.Builder
 					cmd.Stderr = &stderr
 					stdout, err := cmd.Output()

@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -253,63 +252,28 @@ func writeMarkers(t *testing.T, home string, markers marker.MarkerMap) {
 	}
 }
 
-// buildGotoBinary builds the CLI once for the test run to avoid repeated
-// go run compiles. Longer term, refactor CLI logic into a callable function to
-// test without spawning a process.
-func buildGotoBinary(t *testing.T) (string, func()) {
+func runGoto(t *testing.T, args ...string) string {
 	t.Helper()
-	tmpDir := t.TempDir()
-	binaryPath := filepath.Join(tmpDir, "goto-test-bin")
-	cmd := exec.Command("go", "build", "-o", binaryPath, ".")
-	modCache := os.Getenv("GOMODCACHE")
-	if modCache == "" {
-		modCache = filepath.Join(os.TempDir(), "goto-gomodcache")
+	var stdout, stderr strings.Builder
+	if code := run(args, strings.NewReader(""), &stdout, &stderr); code != 0 || stderr.Len() != 0 {
+		t.Fatalf("goto %q: exit %d, stderr %q", args, code, stderr.String())
 	}
-	goCache := os.Getenv("GOCACHE")
-	if goCache == "" {
-		goCache = filepath.Join(os.TempDir(), "goto-gocache")
-	}
-	if err := os.MkdirAll(modCache, 0o755); err != nil {
-		t.Fatalf("failed to create module cache dir: %v", err)
-	}
-	if err := os.MkdirAll(goCache, 0o755); err != nil {
-		t.Fatalf("failed to create go cache dir: %v", err)
-	}
-	env := os.Environ()
-	env = setEnv(env, "GOMODCACHE", modCache)
-	env = setEnv(env, "GOCACHE", goCache)
-	cmd.Env = env
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("failed to build goto binary: %v, output: %s", err, string(out))
-	}
-	cleanup := func() {
-		_ = os.Remove(binaryPath)
-	}
-	return binaryPath, cleanup
+	return stdout.String()
 }
 
-func setEnv(env []string, key, value string) []string {
-	prefix := key + "="
-	for i, entry := range env {
-		if strings.HasPrefix(entry, prefix) {
-			env[i] = prefix + value
-			return env
-		}
+func TestRunHelpDoesNotLeakFlags(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	var stdout, stderr strings.Builder
+	code := run([]string{"--names", "--help"}, strings.NewReader(""), &stdout, &stderr)
+	if code != 0 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "Usage: goto") {
+		t.Fatalf("help: exit %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
 	}
-	return append(env, prefix+value)
-}
-
-func runGoto(t *testing.T, binaryPath, home string, args ...string) (string, error) {
-	t.Helper()
-	cmd := exec.Command(binaryPath, args...)
-	cmd.Env = append(os.Environ(), "HOME="+home)
-	out, err := cmd.CombinedOutput()
-	return string(out), err
+	if got := runGoto(t, "--list"); got != "No markers exist! Add one with the -a flag!\n" {
+		t.Errorf("unexpected list output after help: %q", got)
+	}
 }
 
 func TestCheckFlag(t *testing.T) {
-	binaryPath, cleanup := buildGotoBinary(t)
-	t.Cleanup(cleanup)
 
 	for _, flag := range []string{"--check", "-c"} {
 		for _, scenario := range []string{"match", "multiple", "no match", "empty", "previous only", "symlink", "malformed"} {
@@ -357,21 +321,13 @@ func TestCheckFlag(t *testing.T) {
 					t.Fatal(err)
 				}
 
-				cmd := exec.Command(binaryPath, flag)
-				cmd.Dir = dir
-				cmd.Env = setEnv(os.Environ(), "HOME", home)
-				var stderr strings.Builder
-				cmd.Stderr = &stderr
-				out, err := cmd.Output()
-				if err != nil {
-					if _, ok := err.(*exec.ExitError); !ok {
-						t.Fatal(err)
-					}
-				}
-				if got := cmd.ProcessState.ExitCode(); got != wantExit {
+				t.Setenv("HOME", home)
+				t.Chdir(dir)
+				var stdout, stderr strings.Builder
+				if got := run([]string{flag}, strings.NewReader(""), &stdout, &stderr); got != wantExit {
 					t.Fatalf("exit = %d, want %d; stderr: %s", got, wantExit, stderr.String())
 				}
-				if string(out) != want {
+				if out := stdout.String(); out != want {
 					t.Errorf("stdout = %q, want %q", out, want)
 				}
 				if scenario == "malformed" {
@@ -396,8 +352,6 @@ func TestCheckFlag(t *testing.T) {
 func TestNamesFlagPrintsSortedMarkersIncludingSpecials(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	binaryPath, cleanup := buildGotoBinary(t)
-	t.Cleanup(cleanup)
 
 	markers := marker.MarkerMap{
 		"space name":       {Path: "/path/space name", Usage: 3},
@@ -407,10 +361,7 @@ func TestNamesFlagPrintsSortedMarkersIncludingSpecials(t *testing.T) {
 	}
 	writeMarkers(t, home, markers)
 
-	out, err := runGoto(t, binaryPath, home, "--names")
-	if err != nil {
-		t.Fatalf("goto --names failed: %v, output: %s", err, out)
-	}
+	out := runGoto(t, "--names")
 
 	expectedKeys := sortKeysUsageTest(markers)
 	expected := strings.Join(expectedKeys, "\n") + "\n"
@@ -423,15 +374,10 @@ func TestNamesFlagPrintsSortedMarkersIncludingSpecials(t *testing.T) {
 func TestNamesFlagHandlesEmptyMarkers(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	binaryPath, cleanup := buildGotoBinary(t)
-	t.Cleanup(cleanup)
 
 	writeMarkers(t, home, marker.MarkerMap{})
 
-	out, err := runGoto(t, binaryPath, home, "--names")
-	if err != nil {
-		t.Fatalf("goto --names failed on empty markers: %v, output: %s", err, out)
-	}
+	out := runGoto(t, "--names")
 
 	if out != "" {
 		t.Fatalf("expected no output for empty markers, got %q", out)
@@ -441,8 +387,6 @@ func TestNamesFlagHandlesEmptyMarkers(t *testing.T) {
 func TestListOutputsBoxDrawingWithWidths(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	binaryPath, cleanup := buildGotoBinary(t)
-	t.Cleanup(cleanup)
 
 	markers := marker.MarkerMap{
 		"longnameeeee": {Path: "/very/long/path/here"},
@@ -451,10 +395,7 @@ func TestListOutputsBoxDrawingWithWidths(t *testing.T) {
 	}
 	writeMarkers(t, home, markers)
 
-	out, err := runGoto(t, binaryPath, home, "--list", "--list-format", "box", "--width", "200")
-	if err != nil {
-		t.Fatalf("goto --list failed: %v, output: %s", err, out)
-	}
+	out := runGoto(t, "--list", "--list-format", "box", "--width", "200")
 
 	keys := sortKeysAlphaTest(markers)
 	expected := ui.FormatListing(markers, keys, ui.ListingOptions{Format: ui.ListingFormatBox, MaxWidth: 200})
@@ -467,13 +408,12 @@ func TestListOutputsBoxDrawingWithWidths(t *testing.T) {
 func TestAddRejectsRecallMarkerName(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	binaryPath, cleanup := buildGotoBinary(t)
-	t.Cleanup(cleanup)
 
-	out, err := runGoto(t, binaryPath, home, "--add", recallMarkerName)
-	if err == nil {
-		t.Fatalf("expected failure when adding reserved marker name, got success with output: %s", out)
+	var stdout, stderr strings.Builder
+	if code := run([]string{"--add", recallMarkerName}, strings.NewReader(""), &stdout, &stderr); code != 1 || stdout.Len() != 0 {
+		t.Fatalf("expected exit 1 and empty stdout, got %d and %q", code, stdout.String())
 	}
+	out := stderr.String()
 
 	expected := fmt.Sprintf("%s is reserved for tp --recall\n", recallMarkerName)
 	if !strings.HasPrefix(out, expected) {
@@ -484,8 +424,6 @@ func TestAddRejectsRecallMarkerName(t *testing.T) {
 func TestListSortUsageOrdersByUsage(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	binaryPath, cleanup := buildGotoBinary(t)
-	t.Cleanup(cleanup)
 
 	markers := marker.MarkerMap{
 		"alpha": {Path: "/path/alpha", Usage: 1},
@@ -495,10 +433,7 @@ func TestListSortUsageOrdersByUsage(t *testing.T) {
 	}
 	writeMarkers(t, home, markers)
 
-	out, err := runGoto(t, binaryPath, home, "--list", "--sort", "usage", "--list-format", "box", "--width", "200")
-	if err != nil {
-		t.Fatalf("goto --list --sort usage failed: %v, output: %s", err, out)
-	}
+	out := runGoto(t, "--list", "--sort", "usage", "--list-format", "box", "--width", "200")
 
 	keys := sortKeysUsageTest(markers)
 	expected := ui.FormatListing(markers, keys, ui.ListingOptions{Format: ui.ListingFormatBox, MaxWidth: 200})
@@ -511,8 +446,6 @@ func TestListSortUsageOrdersByUsage(t *testing.T) {
 func TestListDefaultsToPlainWhenNotTTY(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	binaryPath, cleanup := buildGotoBinary(t)
-	t.Cleanup(cleanup)
 
 	markers := marker.MarkerMap{
 		"alpha": {Path: "/path/alpha", Usage: 1},
@@ -520,10 +453,7 @@ func TestListDefaultsToPlainWhenNotTTY(t *testing.T) {
 	}
 	writeMarkers(t, home, markers)
 
-	out, err := runGoto(t, binaryPath, home, "--list")
-	if err != nil {
-		t.Fatalf("goto --list failed: %v, output: %s", err, out)
-	}
+	out := runGoto(t, "--list")
 
 	keys := sortKeysAlphaTest(markers)
 	expected := ui.FormatListing(markers, keys, ui.ListingOptions{Format: ui.ListingFormatPlain})
@@ -535,8 +465,6 @@ func TestListDefaultsToPlainWhenNotTTY(t *testing.T) {
 func TestListBoxDropsUsageWhenNarrow(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	binaryPath, cleanup := buildGotoBinary(t)
-	t.Cleanup(cleanup)
 
 	markers := marker.MarkerMap{
 		"alpha": {Path: "/a/short/path", Usage: 12},
@@ -544,10 +472,7 @@ func TestListBoxDropsUsageWhenNarrow(t *testing.T) {
 	}
 	writeMarkers(t, home, markers)
 
-	out, err := runGoto(t, binaryPath, home, "--list", "--list-format", "box", "--width", "26")
-	if err != nil {
-		t.Fatalf("goto --list --list-format box failed: %v, output: %s", err, out)
-	}
+	out := runGoto(t, "--list", "--list-format", "box", "--width", "26")
 
 	if strings.Contains(out, "USAGE") {
 		t.Fatalf("expected usage column to be dropped, got output: %q", out)
@@ -560,8 +485,6 @@ func TestListBoxDropsUsageWhenNarrow(t *testing.T) {
 func TestListBoxTruncatesDestinationKeepsTail(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	binaryPath, cleanup := buildGotoBinary(t)
-	t.Cleanup(cleanup)
 
 	longPath := "/very/long/path/to/project"
 	markers := marker.MarkerMap{
@@ -569,10 +492,7 @@ func TestListBoxTruncatesDestinationKeepsTail(t *testing.T) {
 	}
 	writeMarkers(t, home, markers)
 
-	out, err := runGoto(t, binaryPath, home, "--list", "--list-format", "box", "--width", "26")
-	if err != nil {
-		t.Fatalf("goto --list --list-format box failed: %v, output: %s", err, out)
-	}
+	out := runGoto(t, "--list", "--list-format", "box", "--width", "26")
 
 	if strings.Contains(out, longPath) {
 		t.Fatalf("expected destination to be truncated, got output: %q", out)
@@ -585,8 +505,6 @@ func TestListBoxTruncatesDestinationKeepsTail(t *testing.T) {
 func TestListBoxTruncatesMarkerIfNeeded(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	binaryPath, cleanup := buildGotoBinary(t)
-	t.Cleanup(cleanup)
 
 	longName := "veryverylongmarkername"
 	markers := marker.MarkerMap{
@@ -594,10 +512,7 @@ func TestListBoxTruncatesMarkerIfNeeded(t *testing.T) {
 	}
 	writeMarkers(t, home, markers)
 
-	out, err := runGoto(t, binaryPath, home, "--list", "--list-format", "box", "--width", "22")
-	if err != nil {
-		t.Fatalf("goto --list --list-format box failed: %v, output: %s", err, out)
-	}
+	out := runGoto(t, "--list", "--list-format", "box", "--width", "22")
 
 	if strings.Contains(out, longName) {
 		t.Fatalf("expected marker to be truncated, got output: %q", out)
@@ -610,18 +525,13 @@ func TestListBoxTruncatesMarkerIfNeeded(t *testing.T) {
 func TestNavigationIncrementsUsage(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	binaryPath, cleanup := buildGotoBinary(t)
-	t.Cleanup(cleanup)
 
 	markers := marker.MarkerMap{
 		"alpha": {Path: "/path/alpha", Usage: 2},
 	}
 	writeMarkers(t, home, markers)
 
-	out, err := runGoto(t, binaryPath, home, "alpha")
-	if err != nil {
-		t.Fatalf("goto navigation failed: %v, output: %s", err, out)
-	}
+	runGoto(t, "alpha")
 
 	loaded, loadErr := marker.LoadMarkers()
 	if loadErr != nil {
@@ -636,18 +546,13 @@ func TestNavigationIncrementsUsage(t *testing.T) {
 func TestPrintIncrementsUsage(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	binaryPath, cleanup := buildGotoBinary(t)
-	t.Cleanup(cleanup)
 
 	markers := marker.MarkerMap{
 		"alpha": {Path: "/path/alpha", Usage: 5},
 	}
 	writeMarkers(t, home, markers)
 
-	out, err := runGoto(t, binaryPath, home, "--print", "alpha")
-	if err != nil {
-		t.Fatalf("goto --print failed: %v, output: %s", err, out)
-	}
+	out := runGoto(t, "--print", "alpha")
 
 	loaded, loadErr := marker.LoadMarkers()
 	if loadErr != nil {

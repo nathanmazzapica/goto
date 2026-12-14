@@ -2,15 +2,12 @@ package main
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
 func TestDeleteConfirmation(t *testing.T) {
-	binary, cleanup := buildGotoBinary(t)
-	t.Cleanup(cleanup)
 	for _, tt := range []struct {
 		name, input              string
 		args                     []string
@@ -31,14 +28,11 @@ func TestDeleteConfirmation(t *testing.T) {
 			home := t.TempDir()
 			const original = "project:/some project:3\nother:/other:2"
 			writeRawMarkers(t, home, original)
-			cmd := exec.Command(binary, tt.args...)
-			cmd.Env = setEnv(os.Environ(), "HOME", home)
-			cmd.Stdin = strings.NewReader(tt.input)
-			var stderr strings.Builder
-			cmd.Stderr = &stderr
-			stdout, err := cmd.Output()
-			if (err != nil) != tt.failure {
-				t.Fatalf("error = %v; stderr: %s", err, stderr.String())
+			t.Setenv("HOME", home)
+			var stdout, stderr strings.Builder
+			code := run(tt.args, strings.NewReader(tt.input), &stdout, &stderr)
+			if (code != 0) != tt.failure {
+				t.Fatalf("exit = %d; stderr: %s", code, stderr.String())
 			}
 			prompt := "Are you sure you want to delete project -> /some project [y/N] "
 			if strings.Contains(stderr.String(), prompt) != tt.prompt {
@@ -56,11 +50,11 @@ func TestDeleteConfirmation(t *testing.T) {
 				t.Errorf("markers = %q, want %q", data, want)
 			}
 			if tt.deleted {
-				if string(stdout) != "Successfully deleted marker <project>!\n" {
-					t.Errorf("stdout = %q", stdout)
+				if stdout.String() != "Successfully deleted marker <project>!\n" {
+					t.Errorf("stdout = %q", stdout.String())
 				}
-			} else if len(stdout) != 0 {
-				t.Errorf("stdout = %q", stdout)
+			} else if stdout.Len() != 0 {
+				t.Errorf("stdout = %q", stdout.String())
 			}
 		})
 	}
