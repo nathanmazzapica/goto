@@ -4,7 +4,7 @@ This file guides agentic coding assistants working in this repository.
 
 ## Project summary
 - `goto` is a Go CLI for bookmarking directories and printing destinations.
-- Entry point: `cmd/goto.go`.
+- Entry point: `cmd/goto/main.go`.
 - Marker storage: `internal/marker` reads/writes `~/.config/goto/.markers`.
 - CLI prints paths to stdout so the `tp` shell function can `cd`.
 
@@ -13,7 +13,7 @@ This file guides agentic coding assistants working in this repository.
 - `make build` builds `bin/goto` for the host platform.
 - `make build-all` cross-compiles for linux/darwin/windows (amd64/arm64).
 - `make clean` removes `bin/goto`.
-- `go build -o bin/goto ./cmd/goto.go` matches the Makefile target.
+- `go build -o bin/goto ./cmd/goto` matches the Makefile target.
 
 ### Format
 - `go fmt ./...` (required in CI per README).
@@ -24,13 +24,13 @@ This file guides agentic coding assistants working in this repository.
 
 ### Test
 - `go test ./...` runs all tests.
-- `go test ./cmd` runs the CLI tests/benchmarks package only.
+- `go test ./cmd/goto` runs the CLI tests/benchmarks package only.
 - Single test (regex):
-  - `go test ./cmd -run ^TestMigrateOldMarkers_OldFileDoesNotExist$`
+  - `go test ./cmd/goto -run ^TestMigrateOldMarkers_OldFileDoesNotExist$`
 - Single test group:
-  - `go test ./cmd -run ^TestMigrateOldMarkers_`
+  - `go test ./cmd/goto -run ^TestMigrateOldMarkers_`
 - Benchmarks:
-  - `go test ./cmd -bench BenchmarkSortKeys -run ^$`
+  - `go test ./cmd/goto -bench BenchmarkSortKeys -run ^$`
 
 ## Code style
 ### Formatting
@@ -64,7 +64,7 @@ This file guides agentic coding assistants working in this repository.
 - Marker file lives at `~/.config/goto/.markers`.
 - Directory creation uses `os.MkdirAll(path, 0o700)`.
 - Marker file permissions are `0o600` (keep sensitive by default).
-- Use `#nosec G304` when file paths are not user-controlled, as seen in `cmd/goto.go`.
+- Use `#nosec G304` when file paths are not user-controlled, as seen in `cmd/goto/main.go`.
 - Avoid changing permissions or paths without updating related tests.
 
 ### CLI behavior
@@ -105,11 +105,11 @@ This file guides agentic coding assistants working in this repository.
 - `setRecall` updates the `previous` marker before navigation.
 
 ### Benchmarks
-- Benchmarks live in `cmd/goto_test.go` and use `Benchmark*` naming.
-- Use `go test ./cmd -bench BenchmarkSortKeys -run ^$` to skip tests.
+- Benchmarks live in `cmd/goto/goto_test.go` and use `Benchmark*` naming.
+- Use `go test ./cmd/goto -bench BenchmarkSortKeys -run ^$` to skip tests.
 
 ## Testing guidance
-- Tests for migration logic live in `cmd/goto_test.go`.
+- Tests for migration logic live in `cmd/goto/goto_test.go`.
 - New tests should prefer `t.TempDir()` for filesystem isolation.
 - Avoid writing to real user paths in tests.
 - Use table-driven tests for multiple similar cases.
@@ -117,7 +117,7 @@ This file guides agentic coding assistants working in this repository.
 ## Review checklist
 - Run `go fmt ./...` before final output.
 - Run `staticcheck ./...` when possible.
-- Run `go test ./...` or at least `go test ./cmd`.
+- Run `go test ./...` or at least `go test ./cmd/goto`.
 - Keep `--print` output path-only.
 - Preserve marker file permissions and directory mode.
 - Update README when flags or output change.
@@ -133,7 +133,7 @@ This file guides agentic coding assistants working in this repository.
 - Do not log marker paths unless needed for output.
 
 ## Repository structure
-- `cmd/` contains the CLI entry point and CLI tests/benchmarks.
+- `cmd/goto/` contains the CLI entry point and CLI tests/benchmarks.
 - `internal/marker/` contains marker CRUD logic and file I/O.
 - `bin/` is the build output directory (created by Makefile).
 

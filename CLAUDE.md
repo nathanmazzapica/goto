@@ -23,7 +23,7 @@ staticcheck ./...   # Run linter (install: go install honnef.co/go/tools/cmd/sta
 
 ## Architecture
 
-**Entry point**: `cmd/goto.go` - parses flags, orchestrates marker operations, manages "previous" marker for recall functionality.
+**Entry point**: `cmd/goto/main.go` - parses flags, orchestrates marker operations, manages "previous" marker for recall functionality.
 
 **Marker package** (`internal/marker/`): CRUD operations for markers stored as `name:path` pairs in `~/.config/goto/.markers`.
 - `LoadMarkers()` reads markers file
@@ -33,4 +33,4 @@ staticcheck ./...   # Run linter (install: go install honnef.co/go/tools/cmd/sta
 
 **Data flow**: The binary outputs directory paths to stdout. A shell wrapper function (`tp`) captures this output and runs `cd` since external programs cannot change the shell's working directory.
 
-**Config initialization**: `ensureDotFiles()` in `cmd/goto.go` creates `~/.config/goto/.markers` on startup.
+**Config initialization**: `ensureDotFiles()` in `cmd/goto/main.go` creates `~/.config/goto/.markers` on startup.
