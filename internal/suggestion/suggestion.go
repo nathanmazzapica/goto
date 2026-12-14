@@ -83,10 +83,10 @@ func weightedSuggestions(target string, others marker.MarkerMap, simEngine simil
 	return comparisons
 }
 
-func xNearest(max int, ranks []ScoredMarker) ([]marker.Marker, int) {
+func topK(k int, ranks []ScoredMarker) ([]marker.Marker, int) {
 	var count int
 	var best []marker.Marker
-	for count = 0; count < max && count < len(ranks); count++ {
+	for count = 0; count < k && count < len(ranks); count++ {
 		if ranks[count].Score < 0.45 {
 			continue
 		}
@@ -98,12 +98,12 @@ func xNearest(max int, ranks []ScoredMarker) ([]marker.Marker, int) {
 
 func Suggest(target string, markers marker.MarkerMap, simEngine similarity.Algo) []marker.Marker {
 	ranks := weightedSuggestions(target, markers, simEngine)
-	suggestions, _ := xNearest(5, ranks)
+	suggestions, _ := topK(5, ranks)
 	return suggestions
 }
 
 func SuggestParallel(target string, markers marker.MarkerMap, simEngineFactory similarity.AlgoFactory) []marker.Marker {
 	ranks := parallelSuggestions(target, markers, simEngineFactory)
-	suggestions, _ := xNearest(5, ranks)
+	suggestions, _ := topK(5, ranks)
 	return suggestions
 }
