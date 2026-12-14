@@ -260,7 +260,7 @@ func buildGotoBinary(t *testing.T) (string, func()) {
 	t.Helper()
 	tmpDir := t.TempDir()
 	binaryPath := filepath.Join(tmpDir, "goto-test-bin")
-	cmd := exec.Command("go", "build", "-o", binaryPath, "./goto.go")
+	cmd := exec.Command("go", "build", "-o", binaryPath, ".")
 	modCache := os.Getenv("GOMODCACHE")
 	if modCache == "" {
 		modCache = filepath.Join(os.TempDir(), "goto-gomodcache")
