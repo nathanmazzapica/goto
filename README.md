@@ -12,6 +12,9 @@ tp <marker_name>
 ## Features
 - Save and name directory markers
 - Instantly jump to saved locations
+- Jump back to previous directory after a teleport
+- Suggests similar markers when a marker is missing
+- Supports multiple shells
 
 ## Demo
 WIP
