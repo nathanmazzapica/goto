@@ -26,8 +26,14 @@ func JaccardBitSet(a, b string) float64 {
 	if len(a) == 0 || len(b) == 0 {
 		return 0
 	}
-	setA := BitSetFromString(a)
-	setB := BitSetFromString(b)
+	setA, ok := BitSetFromString(a)
+	if !ok {
+		return Jaccard(a, b)
+	}
+	setB, ok := BitSetFromString(b)
+	if !ok {
+		return Jaccard(a, b)
+	}
 	union := Union(setA, setB)
 	intersection := Intersection(setA, setB)
 	sim := float64(intersection.Count()) / float64(union.Count())

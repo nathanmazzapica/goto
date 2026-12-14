@@ -2,6 +2,7 @@ package similarity
 
 import (
 	"math/bits"
+	"unicode/utf8"
 )
 
 type BitSet128 [2]uint64
@@ -54,10 +55,14 @@ func Intersection(a, b BitSet128) BitSet128 {
 	return u
 }
 
-func BitSetFromString(s string) BitSet128 {
+// BitSetFromString returns the set of ASCII characters in s, or false if s contains a non-ASCII byte.
+func BitSetFromString(s string) (BitSet128, bool) {
 	var b BitSet128
 	for i := 0; i < len(s); i++ {
+		if s[i] >= utf8.RuneSelf {
+			return BitSet128{}, false
+		}
 		b.Set(uint(s[i]))
 	}
-	return b
+	return b, true
 }

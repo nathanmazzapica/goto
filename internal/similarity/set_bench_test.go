@@ -27,8 +27,8 @@ func BenchmarkRuneSetIntersection(b *testing.B) {
 }
 
 func BenchmarkBitSet128Union(b *testing.B) {
-	a := BitSetFromString("abcefhdjdaskdasd")
-	c := BitSetFromString("abd2i4u1klklkjg")
+	a, _ := BitSetFromString("abcefhdjdaskdasd")
+	c, _ := BitSetFromString("abd2i4u1klklkjg")
 	for b.Loop() {
 		Union(a, c)
 	}
