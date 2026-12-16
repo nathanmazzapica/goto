@@ -14,21 +14,7 @@ func (b *BitSet128) Set(pos uint) {
 	b[word] |= uint64(1) << offset
 }
 
-func (b *BitSet128) Clear(pos uint) {
-	word := pos / 64
-	offset := pos % 64
-
-	b[word] &^= uint64(1) << offset
-}
-
-func (b *BitSet128) Toggle(pos uint) {
-	word := pos / 64
-	offset := pos % 64
-
-	b[word] ^= uint64(1) << offset
-}
-
-func (b BitSet128) Has(pos uint) bool {
+func (b *BitSet128) Has(pos uint) bool {
 	word := pos / 64
 	offset := pos % 64
 
