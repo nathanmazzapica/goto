@@ -6,13 +6,13 @@ import (
 	"unicode/utf8"
 )
 
-func errInvalidWord(pos uint) error {
-	return fmt.Errorf("bitset pos error: %d is out of bounds [0,127]", pos)
+func errInvalidBitPos(pos uint) error {
+	return fmt.Errorf("%d is out of bounds [0,127]", pos)
 }
 
 func bitPos(pos uint) (uint, uint, error) {
 	if pos >= 128 {
-		return 0, 0, errInvalidWord(pos)
+		return 0, 0, errInvalidBitPos(pos)
 	}
 	word := pos / 64
 	offset := pos % 64
