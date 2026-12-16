@@ -9,7 +9,7 @@ import (
 // Algo takes two strings and returns a similarity score in [0,1]
 // where 1 is the most similar.
 type Algo func(a, b string) float64
-type AlgoFactory func() func(a, b string) float64
+type AlgoFactory func() Algo
 
 func jaccardSimilarity(a, b string) float64 {
 	var sim float64
@@ -57,24 +57,29 @@ func DamerauLevenshtein(a, b string) float64 {
 	if len(a) == 0 || len(b) == 0 {
 		return 0
 	}
-	// dl := tdl.New(100)
 	dist := tdl.Distance(a, b)
 	sim := 1 - float64(dist)/math.Max(float64(len(a)), float64(len(b)))
 	return sim
 }
 
-func ThreadSafeDS() func(a, b string) float64 {
+func ThreadSafeDS() Algo {
 	f := tdl.New(100)
 	return func(a, b string) float64 {
+		if len(a) == 0 && len(b) == 0 {
+			return 1
+		}
+		if len(a) == 0 || len(b) == 0 {
+			return 0
+		}
 		dist := f.Distance(a, b)
 		sim := 1 - float64(dist)/math.Max(float64(len(a)), float64(len(b)))
 		return sim
 	}
 }
-func ThreadSafeJaccardBS() func(a, b string) float64 {
+func ThreadSafeJaccardBS() Algo {
 	return JaccardBitSet
 }
 
-func ThreadSafeJaccard() func(a, b string) float64 {
+func ThreadSafeJaccard() Algo {
 	return Jaccard
 }

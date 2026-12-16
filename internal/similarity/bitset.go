@@ -1,36 +1,43 @@
 package similarity
 
 import (
+	"fmt"
 	"math/bits"
 	"unicode/utf8"
 )
 
+func errInvalidBitPos(pos uint) error {
+	return fmt.Errorf("%d is out of bounds [0,127]", pos)
+}
+
+func bitPos(pos uint) (uint, uint, error) {
+	if pos >= 128 {
+		return 0, 0, errInvalidBitPos(pos)
+	}
+	word := pos / 64
+	offset := pos % 64
+	return word, offset, nil
+}
+
 type BitSet128 [2]uint64
 
-func (b *BitSet128) Set(pos uint) {
-	word := pos / 64
-	offset := pos % 64
+func (b *BitSet128) Set(pos uint) error {
+	word, offset, err := bitPos(pos)
+
+	if err != nil {
+		return err
+	}
 
 	b[word] |= uint64(1) << offset
-}
 
-func (b *BitSet128) Clear(pos uint) {
-	word := pos / 64
-	offset := pos % 64
-
-	b[word] &^= uint64(1) << offset
-}
-
-func (b *BitSet128) Toggle(pos uint) {
-	word := pos / 64
-	offset := pos % 64
-
-	b[word] ^= uint64(1) << offset
+	return nil
 }
 
 func (b BitSet128) Has(pos uint) bool {
-	word := pos / 64
-	offset := pos % 64
+	word, offset, err := bitPos(pos)
+	if err != nil {
+		return false
+	}
 
 	return (b[word] & (uint64(1) << offset)) != 0
 }
@@ -62,7 +69,10 @@ func BitSetFromString(s string) (BitSet128, bool) {
 		if s[i] >= utf8.RuneSelf {
 			return BitSet128{}, false
 		}
-		b.Set(uint(s[i]))
+		err := b.Set(uint(s[i]))
+		if err != nil {
+			return BitSet128{}, false
+		}
 	}
 	return b, true
 }
