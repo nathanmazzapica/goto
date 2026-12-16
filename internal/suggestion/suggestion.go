@@ -2,8 +2,8 @@ package suggestion
 
 import (
 	"math"
+	"path/filepath"
 	"sort"
-	"strings"
 	"sync"
 
 	"github.com/nathanmazzapica/goto/internal/marker"
@@ -29,11 +29,6 @@ func sortSuggestions(ranks []ScoredMarker) {
 	})
 }
 
-func pathDest(path string) string {
-	d := strings.Split(path, "/")
-	return strings.Split(path, "/")[len(d)-1]
-}
-
 func parallelSuggestions(target string, others marker.MarkerMap, simEngineFactory similarity.AlgoFactory) []ScoredMarker {
 	size := len(others)
 	markers := make([]marker.Marker, 0, size)
@@ -51,7 +46,7 @@ func parallelSuggestions(target string, others marker.MarkerMap, simEngineFactor
 
 			for ; pos < stop; pos++ {
 				keySim := simEngine(target, markers[pos].Name)
-				pathSim := simEngine(target, pathDest(markers[pos].Path))
+				pathSim := simEngine(target, filepath.Base(markers[pos].Path))
 				sim := math.Max(keySim, pathSim)
 				scoredMarkers[pos] = ScoredMarker{markers[pos], sim}
 			}
@@ -71,7 +66,7 @@ func weightedSuggestions(target string, others marker.MarkerMap, simEngine simil
 			continue
 		}
 		keySim := simEngine(target, key)
-		pathSim := simEngine(target, pathDest(marker.Path))
+		pathSim := simEngine(target, filepath.Base(marker.Path))
 		sim := math.Max(keySim, pathSim)
 
 		if sim >= 0.45 {
