@@ -68,6 +68,9 @@ func ThreadSafeDS() Algo {
 		if len(a) == 0 && len(b) == 0 {
 			return 1
 		}
+		if len(a) == 0 || len(b) == 0 {
+			return 0
+		}
 		dist := f.Distance(a, b)
 		sim := 1 - float64(dist)/math.Max(float64(len(a)), float64(len(b)))
 		return sim
