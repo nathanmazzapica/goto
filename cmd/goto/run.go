@@ -407,8 +407,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 
 	fmt.Fprintf(stderr, "Marker <%s> does not exist!\nUse tp -l to list available markers\n", target)
-	suggestions := suggestion.SuggestParallel(target, markers, similarity.ThreadSafeJaccardBS)
-	// suggestions := suggestion.Suggest(target, markers, similarity.DamerauLevenshtein)
+	suggestions := suggestion.Suggest(target, markers, similarity.DamerauLevenshtein)
 	for _, suggestion := range suggestions {
 		fmt.Fprintf(stderr, "Did you mean %s -> (%s)?\n", suggestion.Name, suggestion.Path)
 	}
