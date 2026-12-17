@@ -20,6 +20,8 @@ func writeRawMarkers(t *testing.T, home, data string) {
 }
 
 func TestCLIErrorOutput(t *testing.T) {
+	longQuery := strings.Repeat("x", 100)
+	longMarker := strings.Repeat("x", 400)
 	tests := []struct {
 		name, data, message string
 		args                []string
@@ -28,6 +30,7 @@ func TestCLIErrorOutput(t *testing.T) {
 		{"no arguments", "", "must pass at least one argument", nil, 1},
 		{"unknown flag", "", "flag provided but not defined", []string{"--unknown"}, 2},
 		{"missing marker", "", "Marker <missing> does not exist!", []string{"missing"}, 1},
+		{"long marker matches by path", longMarker + ":/" + longQuery + ":0", "Did you mean " + longMarker, []string{longQuery}, 1},
 		{"print missing marker", "", "Marker <missing> does not exist!", []string{"--print", "missing"}, 1},
 		{"invalid sort", "", "invalid sort option", []string{"--list", "--sort", "bad"}, 1},
 		{"invalid format", "", "invalid list format", []string{"--list", "--list-format", "bad"}, 1},
