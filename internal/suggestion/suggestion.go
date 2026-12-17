@@ -10,7 +10,7 @@ import (
 	"github.com/nathanmazzapica/goto/internal/similarity"
 )
 
-var wg sync.WaitGroup
+const defaultWorkers = 8
 
 type ScoredMarker struct {
 	marker.Marker
@@ -29,7 +29,7 @@ func sortSuggestions(ranks []ScoredMarker) {
 	})
 }
 
-func parallelSuggestions(target string, others marker.MarkerMap, simEngineFactory similarity.AlgoFactory) []ScoredMarker {
+func suggestWithWorkers(target string, others marker.MarkerMap, simEngineFactory similarity.AlgoFactory, workers int) []marker.Marker {
 	size := len(others)
 	markers := make([]marker.Marker, 0, size)
 	scoredMarkers := make([]ScoredMarker, size)
@@ -38,11 +38,12 @@ func parallelSuggestions(target string, others marker.MarkerMap, simEngineFactor
 		markers = append(markers, m)
 	}
 
-	for i := 0; i < 8; i++ {
+	var wg sync.WaitGroup
+	for i := range workers {
 		simEngine := simEngineFactory()
 		wg.Go(func() {
-			pos := i * size / 8
-			stop := (i + 1) * size / 8
+			pos := i * size / workers
+			stop := (i + 1) * size / workers
 
 			for ; pos < stop; pos++ {
 				keySim := simEngine(target, markers[pos].Name)
@@ -50,13 +51,13 @@ func parallelSuggestions(target string, others marker.MarkerMap, simEngineFactor
 				sim := math.Max(keySim, pathSim)
 				scoredMarkers[pos] = ScoredMarker{markers[pos], sim}
 			}
-
 		})
 	}
 	wg.Wait()
 
 	sortSuggestions(scoredMarkers)
-	return scoredMarkers
+	suggestions, _ := topK(5, scoredMarkers)
+	return suggestions
 }
 
 func weightedSuggestions(target string, others marker.MarkerMap, simEngine similarity.Algo) []ScoredMarker {
@@ -98,7 +99,5 @@ func Suggest(target string, markers marker.MarkerMap, simEngine similarity.Algo)
 }
 
 func SuggestParallel(target string, markers marker.MarkerMap, simEngineFactory similarity.AlgoFactory) []marker.Marker {
-	ranks := parallelSuggestions(target, markers, simEngineFactory)
-	suggestions, _ := topK(5, ranks)
-	return suggestions
+	return suggestWithWorkers(target, markers, simEngineFactory, defaultWorkers)
 }

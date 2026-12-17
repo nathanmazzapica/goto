@@ -58,7 +58,9 @@ func TestRankingMetrics(t *testing.T) {
 	}
 }
 
-func TestSuggestionAccuracy(t *testing.T) {
+type suggestionQuery struct{ input, expected string }
+
+func suggestionAccuracyFixture() (marker.MarkerMap, []suggestionQuery) {
 	names := []string{
 		"project", "projects", "projection", "production", "personal",
 		"programming", "downloads", "documents", "desktop", "development",
@@ -70,7 +72,7 @@ func TestSuggestionAccuracy(t *testing.T) {
 		markers[name] = marker.Marker{Name: name, Path: filepath.Join("workspace", name)}
 	}
 
-	queries := []struct{ input, expected string }{
+	queries := []suggestionQuery{
 		{"proejct", "project"},
 		{"projcts", "projects"},
 		{"projec", "projects"},
@@ -91,7 +93,11 @@ func TestSuggestionAccuracy(t *testing.T) {
 		{"dev", "development"},
 		{"test", "sets"},
 	}
+	return markers, queries
+}
 
+func TestSuggestionAccuracy(t *testing.T) {
+	markers, queries := suggestionAccuracyFixture()
 	for _, algorithm := range []struct {
 		name    string
 		factory similarity.AlgoFactory
