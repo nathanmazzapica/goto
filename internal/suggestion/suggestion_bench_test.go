@@ -11,6 +11,19 @@ import (
 
 const benchmarkTarget = "proejct-0000"
 
+var benchmarkAlgorithms = []struct {
+	name    string
+	algo    similarity.Algo
+	factory similarity.AlgoFactory
+}{
+	{"Jaccard", similarity.Jaccard, similarity.ThreadSafeJaccard},
+	{"JaccardBS", similarity.JaccardBitSet, similarity.ThreadSafeJaccardBS},
+	{"DamerauLevenshtein", similarity.DamerauLevenshtein, similarity.ThreadSafeDS},
+}
+
+var workerCounts = []int{1, 2, 4, 8, 12, 16}
+var workerBenchmarkSizes = []int{10, 100, 1000, 10000}
+
 func benchmarkMarkers(size int) marker.MarkerMap {
 	markers := make(marker.MarkerMap, size)
 	for i := range size {
@@ -38,15 +51,7 @@ func benchmarkParallel(b *testing.B, markers marker.MarkerMap, factory similarit
 }
 
 func BenchmarkSuggestComparison(b *testing.B) {
-	for _, algorithm := range []struct {
-		name    string
-		algo    similarity.Algo
-		factory similarity.AlgoFactory
-	}{
-		{"Jaccard", similarity.Jaccard, similarity.ThreadSafeJaccard},
-		{"JaccardBS", similarity.JaccardBitSet, similarity.ThreadSafeJaccardBS},
-		{"DamerauLevenshtein", similarity.DamerauLevenshtein, similarity.ThreadSafeDS},
-	} {
+	for _, algorithm := range benchmarkAlgorithms {
 		for _, size := range []int{1, 10, 1000, 10000} {
 			b.Run(fmt.Sprintf("%s/markers_%d", algorithm.name, size), func(b *testing.B) {
 				markers := benchmarkMarkers(size)
@@ -56,6 +61,28 @@ func BenchmarkSuggestComparison(b *testing.B) {
 				b.Run("SuggestParallel", func(b *testing.B) {
 					benchmarkParallel(b, markers, algorithm.factory)
 				})
+			})
+		}
+	}
+}
+
+func BenchmarkSuggestWorkers(b *testing.B) {
+	for _, algorithm := range benchmarkAlgorithms {
+		for _, size := range workerBenchmarkSizes {
+			b.Run(fmt.Sprintf("%s/markers_%d", algorithm.name, size), func(b *testing.B) {
+				markers := benchmarkMarkers(size)
+				// Even one worker pays for goroutine setup, so time Suggest separately.
+				b.Run("Suggest", func(b *testing.B) {
+					benchmarkSequential(b, markers, algorithm.algo)
+				})
+				for _, workers := range workerCounts {
+					b.Run(fmt.Sprintf("workers_%d", workers), func(b *testing.B) {
+						b.ReportAllocs()
+						for b.Loop() {
+							_ = suggestWithWorkers(benchmarkTarget, markers, algorithm.factory, workers)
+						}
+					})
+				}
 			})
 		}
 	}

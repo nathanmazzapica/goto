@@ -1,12 +1,30 @@
 package suggestion
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 
 	"github.com/nathanmazzapica/goto/internal/marker"
 	"github.com/nathanmazzapica/goto/internal/similarity"
 )
+
+func TestSuggestWorkersMatchSequential(t *testing.T) {
+	for _, algorithm := range benchmarkAlgorithms {
+		for _, size := range workerBenchmarkSizes {
+			t.Run(fmt.Sprintf("%s/markers_%d", algorithm.name, size), func(t *testing.T) {
+				markers := benchmarkMarkers(size)
+				want := Suggest(benchmarkTarget, markers, algorithm.algo)
+				for _, workers := range workerCounts {
+					got := suggestWithWorkers(benchmarkTarget, markers, algorithm.factory, workers)
+					if !slices.Equal(got, want) {
+						t.Errorf("%d workers returned %v, want %v", workers, got, want)
+					}
+				}
+			})
+		}
+	}
+}
 
 func TestSuggestionOrder(t *testing.T) {
 	// The first three names contain the same unique characters as "tesst".
