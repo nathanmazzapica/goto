@@ -1,10 +1,6 @@
 package similarity
 
-import (
-	"math"
-
-	tdl "github.com/lmas/Damerau-Levenshtein"
-)
+import tdl "github.com/lmas/Damerau-Levenshtein"
 
 // Algo takes two strings and returns a similarity score in [0,1]
 // where 1 is the most similar.
@@ -51,31 +47,31 @@ func Jaccard(a, b string) float64 {
 }
 
 func DamerauLevenshtein(a, b string) float64 {
-	if len(a) == 0 && len(b) == 0 {
+	return damerauSimilarity(a, b, tdl.Distance)
+}
+
+func damerauSimilarity(a, b string, distance func(string, string) int) float64 {
+	// tdl v1.0.0 grows its square matrix for only the first oversized input.
+	// Distance is symmetric, so put the longer string first to cover both.
+	if len(a) < len(b) {
+		a, b = b, a
+	}
+	if len(a) == 0 {
 		return 1
 	}
-	if len(a) == 0 || len(b) == 0 {
+	if len(b) == 0 {
 		return 0
 	}
-	dist := tdl.Distance(a, b)
-	sim := 1 - float64(dist)/math.Max(float64(len(a)), float64(len(b)))
-	return sim
+	return 1 - float64(distance(a, b))/float64(len(a))
 }
 
 func ThreadSafeDS() Algo {
-	f := tdl.New(100)
+	engine := tdl.New(100)
 	return func(a, b string) float64 {
-		if len(a) == 0 && len(b) == 0 {
-			return 1
-		}
-		if len(a) == 0 || len(b) == 0 {
-			return 0
-		}
-		dist := f.Distance(a, b)
-		sim := 1 - float64(dist)/math.Max(float64(len(a)), float64(len(b)))
-		return sim
+		return damerauSimilarity(a, b, engine.Distance)
 	}
 }
+
 func ThreadSafeJaccardBS() Algo {
 	return JaccardBitSet
 }
