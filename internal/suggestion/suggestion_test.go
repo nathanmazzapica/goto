@@ -48,3 +48,60 @@ func TestSuggestionOrder(t *testing.T) {
 		}
 	}
 }
+
+func TestSuggestionsExcludeRecallMarker(t *testing.T) {
+	tests := []struct {
+		name, query string
+		markers     marker.MarkerMap
+		want        []string
+	}{
+		{
+			name:  "name match",
+			query: "previou",
+			markers: marker.MarkerMap{
+				"previous": {Name: "previous", Path: "/unrelated"},
+				"preview":  {Name: "preview", Path: "/preview"},
+			},
+			want: []string{"preview"},
+		},
+		{
+			name:  "path match does not consume top five slots",
+			query: "project",
+			markers: marker.MarkerMap{
+				"previous": {Name: "previous", Path: "/project", Usage: 10},
+				"alpha":    {Name: "alpha", Path: "/project"},
+				"beta":     {Name: "beta", Path: "/project"},
+				"delta":    {Name: "delta", Path: "/project"},
+				"gamma":    {Name: "gamma", Path: "/project"},
+				"zeta":     {Name: "zeta", Path: "/project"},
+			},
+			want: []string{"alpha", "beta", "delta", "gamma", "zeta"},
+		},
+		{
+			name:  "only recall marker",
+			query: "project",
+			markers: marker.MarkerMap{
+				"previous": {Name: "previous", Path: "/project"},
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for name, results := range map[string][]marker.Marker{
+				"serial":   Suggest(tt.query, tt.markers, similarity.DamerauLevenshtein),
+				"parallel": SuggestParallel(tt.query, tt.markers, similarity.ThreadSafeDS),
+			} {
+				var got []string
+				for _, result := range results {
+					got = append(got, result.Name)
+				}
+				if !slices.Equal(got, tt.want) {
+					t.Errorf("%s suggestions = %v, want %v", name, got, tt.want)
+				}
+			}
+			if _, ok := tt.markers["previous"]; !ok {
+				t.Error("suggestions removed the recall marker from the marker map")
+			}
+		})
+	}
+}

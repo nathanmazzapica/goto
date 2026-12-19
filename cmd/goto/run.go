@@ -20,7 +20,7 @@ import (
 	"github.com/nathanmazzapica/goto/internal/ui"
 )
 
-const recallMarkerName = "previous"
+const recallMarkerName = marker.RecallMarkerName
 
 func setRecall(markers marker.MarkerMap) error {
 	curDir, err := os.Getwd()
