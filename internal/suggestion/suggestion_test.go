@@ -49,7 +49,7 @@ func TestSuggestionOrder(t *testing.T) {
 	}
 }
 
-func TestSuggestionsExcludeRecallMarker(t *testing.T) {
+func TestSuggestionsExcludeTargetAndRecallMarkers(t *testing.T) {
 	tests := []struct {
 		name, query string
 		markers     marker.MarkerMap
@@ -76,6 +76,24 @@ func TestSuggestionsExcludeRecallMarker(t *testing.T) {
 				"zeta":     {Name: "zeta", Path: "/project"},
 			},
 			want: []string{"alpha", "beta", "delta", "gamma", "zeta"},
+		},
+		{
+			name:  "existing target and recall marker",
+			query: "project",
+			markers: marker.MarkerMap{
+				"project":  {Name: "project", Path: "/project", Usage: 20},
+				"previous": {Name: "previous", Path: "/project", Usage: 10},
+				"alpha":    {Name: "alpha", Path: "/project"},
+			},
+			want: []string{"alpha"},
+		},
+		{
+			name:  "only target and recall markers",
+			query: "project",
+			markers: marker.MarkerMap{
+				"project":  {Name: "project", Path: "/project"},
+				"previous": {Name: "previous", Path: "/project"},
+			},
 		},
 		{
 			name:  "only recall marker",
