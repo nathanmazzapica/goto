@@ -30,13 +30,15 @@ func sortSuggestions(ranks []ScoredMarker) {
 }
 
 func suggestWithWorkers(target string, others marker.MarkerMap, simEngineFactory similarity.AlgoFactory, workers int) []marker.Marker {
-	size := len(others)
-	markers := make([]marker.Marker, 0, size)
-	scoredMarkers := make([]ScoredMarker, size)
-
-	for _, m := range others {
+	markers := make([]marker.Marker, 0, len(others))
+	for key, m := range others {
+		if key == marker.RecallMarkerName {
+			continue
+		}
 		markers = append(markers, m)
 	}
+	size := len(markers)
+	scoredMarkers := make([]ScoredMarker, size)
 
 	var wg sync.WaitGroup
 	for i := range workers {
@@ -62,16 +64,16 @@ func suggestWithWorkers(target string, others marker.MarkerMap, simEngineFactory
 
 func weightedSuggestions(target string, others marker.MarkerMap, simEngine similarity.Algo) []ScoredMarker {
 	var comparisons []ScoredMarker
-	for key, marker := range others {
-		if key == target {
+	for key, entry := range others {
+		if key == target || key == marker.RecallMarkerName {
 			continue
 		}
 		keySim := simEngine(target, key)
-		pathSim := simEngine(target, filepath.Base(marker.Path))
+		pathSim := simEngine(target, filepath.Base(entry.Path))
 		sim := math.Max(keySim, pathSim)
 
 		if sim >= 0.45 {
-			comparisons = append(comparisons, ScoredMarker{marker, sim})
+			comparisons = append(comparisons, ScoredMarker{entry, sim})
 		}
 	}
 

@@ -4,6 +4,9 @@ import (
 	"fmt"
 )
 
+// RecallMarkerName is reserved for the previous working directory.
+const RecallMarkerName = "previous"
+
 var (
 	ErrAlreadyExists = fmt.Errorf("marker already exists")
 	ErrInvalidName   = fmt.Errorf("marker names cannot contain ':'")
