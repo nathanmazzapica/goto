@@ -29,10 +29,14 @@ func sortSuggestions(ranks []ScoredMarker) {
 	})
 }
 
+func shouldSkipMarker(key, target string) bool {
+	return key == target || key == marker.RecallMarkerName
+}
+
 func suggestWithWorkers(target string, others marker.MarkerMap, simEngineFactory similarity.AlgoFactory, workers int) []marker.Marker {
 	markers := make([]marker.Marker, 0, len(others))
 	for key, m := range others {
-		if key == marker.RecallMarkerName {
+		if shouldSkipMarker(key, target) {
 			continue
 		}
 		markers = append(markers, m)
@@ -65,7 +69,7 @@ func suggestWithWorkers(target string, others marker.MarkerMap, simEngineFactory
 func weightedSuggestions(target string, others marker.MarkerMap, simEngine similarity.Algo) []ScoredMarker {
 	var comparisons []ScoredMarker
 	for key, entry := range others {
-		if key == target || key == marker.RecallMarkerName {
+		if shouldSkipMarker(key, target) {
 			continue
 		}
 		keySim := simEngine(target, key)
